@@ -5,8 +5,8 @@ Run the paper's example forecast at full resolution (Figs 6-8).
 From the example data (scripts/build_example_data.py) and configs/example.toml, at
 the example fit end, on the daily full-resolution snapshots of the masked cells:
 
-- IceDMD without bagging (configs/baseline.toml);
-- IceDMD with bagging (configs/baseline-bagging.toml): ensemble mean, spread and the
+- IceDMD without bagging (configs/rank-5.toml);
+- IceDMD with bagging (configs/rank-5-bagging.toml): ensemble mean, spread and the
   SIA of every member;
 - DAP (configs/dap.toml), with the anomaly steps written out;
 - both backward-looking climatologies, taken from the example data.
@@ -68,7 +68,7 @@ def main():
     t_start = time.time()
 
     # IceDMD without bagging
-    settings = predictive_dmd.bopdmd_settings(read_model_config("baseline"))
+    settings = predictive_dmd.bopdmd_settings(read_model_config("rank-5"))
     model = BOPDMD(**settings)
     model.fit(fit_obs, fit_days)
     forecasts["icedmd"] = predictive_dmd.clip_forecast(model, forecast_days)
@@ -76,7 +76,7 @@ def main():
     print(f"IceDMD: {time.time() - t_start:.0f} s", flush=True)
 
     # IceDMD with bagging
-    bagging_config = read_model_config("baseline-bagging")
+    bagging_config = read_model_config("rank-5-bagging")
     settings = predictive_dmd.bopdmd_settings(bagging_config)
     model = BOPDMD(**settings)
     model.fit(fit_obs, fit_days)

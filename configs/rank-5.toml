@@ -1,6 +1,6 @@
-# IceDMD baseline with bagging, for the 2023-24 example only (Figs 6-8): the
-# baseline settings, with 100 bagged trials of 20% of the snapshots each.
-# The fit window and forecast length are in example.toml.
+# IceDMD main model: rank 5 (DC + annual pair + half-annual pair), all three
+# eigenvalue constraints and an initial guess at the expected frequencies.
+# The fit window and forecast length are in hindcast.toml.
 model = "predictive_dmd"
 
 [bopdmd]
@@ -18,7 +18,5 @@ periods_days = [365.25, 182.625]
 include_dc = true
 
 [bagging]
-num_trials = 100
+num_trials = 0
 trial_size = 0.2
-# Seed of the random trial subsets and of the ensemble draws, for reproducibility
-seed = 1

@@ -3,7 +3,7 @@
 # ablation.
 
 # scripts/run_hindcast.py should run these model configs (configs/<name>.toml).
-configs = ["baseline", "dap"]
+configs = ["rank-5", "dap"]
 # If true, it also runs the extra DMD configs of the ablation study
 # (configs/dmd-ablation.toml) on the same grid
 run_ablation = true

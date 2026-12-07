@@ -12,7 +12,6 @@ errors per forecast snapshot and the fitted eigenvalues.
 import numpy as np
 import pandas as pd
 import xarray as xr
-from pydmd import BOPDMD
 
 from icedmd import data, evaluate, predictive_dmd, utils
 
@@ -30,7 +29,6 @@ def run(snapshots, cache, hindcast, config, config_name):
     """
     if config["model"] != "predictive_dmd":
         raise ValueError(f"{config_name} is not a predictive_dmd config")
-    settings = predictive_dmd.bopdmd_settings(config)
     mask = cache.mask.values
     n_ends = cache.fit_end.size
     # Longest forecast (number of forecast snapshots) over the fit ends
@@ -69,7 +67,7 @@ def run(snapshots, cache, hindcast, config, config_name):
         forecast_days = forecast_days.astype(float)
 
         # Fit and forecast (clipped to [0, 1])
-        model = BOPDMD(**settings)
+        model = predictive_dmd.make_model(config)
         model.fit(fit_obs, fit_days)
         forecast = predictive_dmd.clip_forecast(model, forecast_days)
 

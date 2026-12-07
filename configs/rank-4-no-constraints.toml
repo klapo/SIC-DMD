@@ -1,4 +1,5 @@
-# IceDMD ablation model: rank 4 without eigenvalue constraints or initial guess.
+# IceDMD ablation model: rank 4 on zero-mean data, without eigenvalue constraints or
+# initial guess. Matches `rank4-none` of Ice_DMD's constraint-ablation sweep.
 # The fit window and forecast length are in hindcast.toml.
 model = "predictive_dmd"
 
@@ -11,6 +12,11 @@ eig_constraints = []
 # None: PyDMD makes its own initial guess
 periods_days = []
 include_dc = false
+
+[preprocessing]
+# Subtract the time mean of each cell over the fit window before the fit; it is
+# added back to the forecast
+zero_mean = true
 
 [bagging]
 num_trials = 0

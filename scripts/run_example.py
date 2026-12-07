@@ -68,8 +68,7 @@ def main():
     t_start = time.time()
 
     # IceDMD without bagging
-    settings = predictive_dmd.bopdmd_settings(read_model_config("rank-5"))
-    model = BOPDMD(**settings)
+    model = predictive_dmd.make_model(read_model_config("rank-5"))
     model.fit(fit_obs, fit_days)
     forecasts["icedmd"] = predictive_dmd.clip_forecast(model, forecast_days)
     eigs_icedmd = model.eigs[np.argsort(model.eigs.imag)]
@@ -77,8 +76,7 @@ def main():
 
     # IceDMD with bagging
     bagging_config = read_model_config("rank-5-bagging")
-    settings = predictive_dmd.bopdmd_settings(bagging_config)
-    model = BOPDMD(**settings)
+    model = predictive_dmd.make_model(bagging_config)
     model.fit(fit_obs, fit_days)
     mean, std, member_sia = predictive_dmd.forecast_ensemble(
         model, forecast_days, bagging_config["bagging"]["seed"], cell_area_km2

@@ -1,21 +1,27 @@
-# IceDMD ablation model: rank 4 (annual pair + half-annual pair), all three
-# eigenvalue constraints and an initial guess at the expected frequencies.
+# IceDMD ablation model: rank 4 (annual pair + half-annual pair, no DC mode) on
+# zero-mean data, purely imaginary eigenvalues and an initial guess at the expected
+# frequencies. The fixed fit-window mean takes the place of the rank-5 DC mode.
+# Matches `rank4-baseline` of Ice_DMD's constraint-ablation sweep.
 # The fit window and forecast length are in hindcast.toml.
 model = "predictive_dmd"
 
 [bopdmd]
 svd_rank = 4
 use_proj = true
-# Real parts limited to |Re| <= real_eig_limit (1/day); only acts with "limited"
-real_eig_limit = 0.01
-# imag_pairs: the oscillatory pairs have Re = 0, so growth or decay sits in the DC
-# mode; PyDMD requires conjugate_pairs with imag_pairs
-eig_constraints = ["limited", "conjugate_pairs"]
+# imag: all eigenvalues purely imaginary, in place of imag_pairs (which PyDMD allows
+# only with a DC mode); PyDMD does not allow "imag" with "limited", so no
+# real_eig_limit
+eig_constraints = ["imag", "conjugate_pairs"]
 
 [initial_guess]
 # Annual and half-annual cycles, no DC (zero) eigenvalue
 periods_days = [365.25, 182.625]
 include_dc = false
+
+[preprocessing]
+# Subtract the time mean of each cell over the fit window before the fit; it is
+# added back to the forecast. Without it, rank 4 cannot represent the mean ice field
+zero_mean = true
 
 [bagging]
 num_trials = 0

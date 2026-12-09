@@ -13,7 +13,7 @@ Each comes in two versions, named by their input:
 - `all_prior_years_15day`, `lookback_trend_15day`: from the 15-day snapshots, used
   by the hindcast and the ablation (scripts/build_climatologies.py);
 - `all_prior_years_daily`, `lookback_trend_daily`: from daily data, used by the
-  full-resolution example (scripts/build_data_from_raw_obs.py).
+  full-resolution example (scripts/build_data.py).
 
 `write_cache` stores climatologies with the inputs that made them.
 

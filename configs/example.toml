@@ -6,7 +6,7 @@ fit_window_days = 730
 # Models are forecast to here; observations end with the record (2024-07-14)
 forecast_end = "2024-12-01"
 
-# Full-resolution grid (432 x 432, 25 km), from scripts/build_data_from_raw_obs.py
+# Full-resolution grid (432 x 432, 25 km), from scripts/build_data.py
 cell_area_km2 = 625.0
 
 # Same climatology and mask settings as the hindcast (hindcast.toml)

@@ -1,39 +1,40 @@
 #!/usr/bin/env python
 """
-Build all data files of the paper from the raw observations.
+Build the data files of the paper from the observations.
 
-Reads Antarctic_years_1989_2024i.pkl (OSI SAF v2.0 daily sea ice concentration on
-the 432 x 432, 25 km grid, 1989-01-01 to 2024-07-14; on Zenodo, see data/README.md)
-and writes into data/:
+Reads OSI-SAF-sea-ice.anemoi.1989-01-01-2024-07-14.nc (OSI SAF daily sea ice
+concentration from the Anemoi dataset, on the 432 x 432, 25 km grid, 1989-01-01 to
+2024-07-14; see data/README.md) and writes into data/:
 
-1. land-mask.nc: 1 = ocean, 0 = land, on the 25 km grid.
-2. coarsened-15day.all-years.v2024-09-20.nc: the 15-day snapshots for the hindcast
-   and the mrCOSTS analysis. Each day is averaged over 6 x 6 blocks of cells yielding a
-   150 km grid. Time is averaged over consecutive 15-day windows starting from
-   1989-01-01.
-3. example-2022-12-01.nc: All data for the example forecast at 25 km resolution and
+1. coarsened-15day.anemoi.v2026-12-09.nc: the 15-day snapshots for the hindcast.
+   Each day is averaged over 6 x 6 blocks of cells yielding a 150 km grid. Time is
+   averaged over consecutive 15-day windows starting from 1989-01-01.
+2. example-2022-12-01.nc: All data for the example forecast at 25 km resolution and
    daily resolution (configs/example.toml). Includes
    - The observed daily concentration from the start of the fit window (2022-12-01)
    to the end of the record (2024-07-14)
    - The stationary climatology computed from all times prior to 2022-12-01.
    - Climatology + 10 year linear trend, computed pixel-by-pixel.
 
-The raw observation pickle holds, in order: the land mask (True on land), an ice mask,
-array of daily concentration (day, x, y) per year from 1989, monthly and weekly
-means, and the x and y coordinates. Each year's days start on 1 January; the number
-of days is that year's array length. Only the land mask, the daily arrays and the
-coordinates are used.
+The observation file is already in the orientation of land-mask.nc and has land as
+zero ice. 37 days are missing (all-NaN fields, none after 2013-05-13); each is filled
+by linear interpolation in time from the valid days within 10 days, as in the
+old-vs-new comparison notebook (Ice_DMD/notebooks/Alan Turing). The file holds 10 GB
+of float32 data: it is read lazily, one year at a time for the snapshots and in
+blocks of grid rows for the example.
+
+This script never reads the withheld observations from 2024-07-15
+(scripts/build_withheld_data.py).
 
 Usage:
 
-    python build_data_from_raw_obs.py
+    python build_data.py
 """
 
 import os
 import time
 import tomllib
 
-import dill
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -41,11 +42,14 @@ import xarray as xr
 from icedmd import climatology, data, utils
 
 REPO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-PICKLE = os.path.join(REPO_DIR, "data", "Antarctic_years_1989_2024i.pkl")
+OBSERVATIONS = os.path.join(
+    REPO_DIR, "data", "OSI-SAF-sea-ice.anemoi.1989-01-01-2024-07-14.nc"
+)
 OUTPUT_DIR = os.path.join(REPO_DIR, "data")
 CONFIG_DIR = os.path.join(REPO_DIR, "configs")
 
 FIRST_YEAR = 1989
+LAST_YEAR = 2024
 # Cells per block in each direction: 6 x 25 km = 150 km
 BLOCK = 6
 # Grid rows (x) per block for the full-resolution climatologies
@@ -56,54 +60,61 @@ def main():
     with open(os.path.join(CONFIG_DIR, "example.toml"), "rb") as f:
         example = tomllib.load(f)
 
+    observations = xr.open_dataset(OBSERVATIONS, chunks={"time": 365})
+    daily = fill_missing_days(observations.concentration.transpose("time", "x", "y"))
+
+    # Coarsen the observations used for the hindcasts and ablation study, one year
+    # at a time
     t_start = time.time()
-    with open(PICKLE, "rb") as f:
-        land, _, years, _, _, x, y = dill.load(f)
-    del _
-
-    write_land_mask(land, x, y)
-    del land
-
-    print(f"loaded {len(years)} years in {time.time() - t_start:.0f} s", flush=True)
-    times = [
-        pd.date_range(f"{FIRST_YEAR + n_year}-01-01", periods=days.shape[0], freq="1D")
-        for n_year, days in enumerate(years)
+    coarsened = [
+        coarsen_year(daily.sel(time=str(year)).load())
+        for year in range(FIRST_YEAR, LAST_YEAR + 1)
     ]
-
-    # Coarsen the observations used for the hindcasts and ablation study.
-    coarsened = []
-    for n_year, (days, days_time) in enumerate(zip(years, times)):
-        coarsened.append(coarsen_year(days, days_time, x, y))
-        years[n_year] = days.astype("float32")
-    del days
-    write_snapshots(coarsened, [days_time.size for days_time in times])
+    print(
+        f"coarsened {len(coarsened)} years in {time.time() - t_start:.0f} s",
+        flush=True,
+    )
+    write_snapshots(coarsened, [year.time.size for year in coarsened])
     del coarsened
 
     #  Then keep the full-resolution record for the full-resolution example.
-    write_example(years, times, x, y, example)
+    write_example(daily, example)
 
 
-def write_land_mask(land, x, y):
-    """land-mask.nc: 1 = ocean, 0 = land, as in the data-prep notebook."""
-    land_mask = xr.Dataset({"mask": (["x", "y"], land)}, coords={"x": x, "y": y})
-    land_mask = xr.where(land_mask, 0, 1)
-    land_mask.attrs["description"] = (
-        "Land mask of the 432 x 432, 25 km grid: 1 = ocean, 0 = land; "
-        "by scripts/build_data_from_raw_obs.py"
-    )
-    output = os.path.join(OUTPUT_DIR, "land-mask.nc")
-    land_mask.to_netcdf(output)
-    print(output, flush=True)
+def fill_missing_days(daily, max_gap_days=10):
+    """Fill the missing days (all-NaN fields) by linear interpolation in time.
 
+    Each missing day is interpolated from the valid days within `max_gap_days`; all
+    other days are left as stored.
 
-def coarsen_year(days, days_time, x, y):
-    """One year of daily concentration averaged over 6 x 6 blocks (x, then y)."""
-    year = xr.Dataset(
-        {"concentration": (["time", "x", "y"], days)},
-        coords={"time": days_time, "x": x, "y": y},
-    )
+    :param daily: Daily concentration, lazy (dask), dims (time, x, y).
+    :param max_gap_days: Valid days this close to a missing day are used.
+    :return: Daily concentration without missing days, lazy, one chunk per 365 days.
+    """
+    missing = daily.isnull().all(("x", "y")).compute()
+    missing_days = pd.DatetimeIndex(daily.time[missing].values)
+    valid = daily.sel(time=~missing)
+    gap_to_missing = np.abs(
+        valid.time.values[:, None] - missing_days.values[None, :]
+    ).min(axis=1)
+    neighbours = valid.sel(
+        time=gap_to_missing <= np.timedelta64(max_gap_days, "D")
+    ).load()
+    filled = neighbours.interp(time=missing_days).astype("float32")
+    n_unfilled = int(filled.isnull().all(("x", "y")).sum())
+    print(f"{missing_days.size} missing days filled, {n_unfilled} unfilled", flush=True)
     return (
-        year.coarsen(x=BLOCK, boundary="trim")
+        xr.concat([valid, filled.chunk({"time": -1})], dim="time")
+        .sortby("time")
+        .chunk({"time": 365})
+    )
+
+
+def coarsen_year(days):
+    """One year of daily concentration averaged over 6 x 6 blocks (x, then y)."""
+    return (
+        days.to_dataset(name="concentration")
+        .coarsen(x=BLOCK, boundary="trim")
         .mean()
         .coarsen(y=BLOCK, boundary="trim")
         .mean()
@@ -119,36 +130,28 @@ def write_snapshots(coarsened, year_lengths):
     daily = xr.concat(coarsened, dim="time").chunk({"time": tuple(year_lengths)})
     snapshots = daily.resample(time="15D").mean().compute()
     snapshots.attrs["description"] = (
-        "OSI SAF sea ice concentration (fraction of the cell, land as zero ice) "
+        "OSI SAF sea ice concentration from the Anemoi dataset (fraction of the "
+        "cell, land as zero ice) "
         f"averaged over {BLOCK} x {BLOCK} cells of the 25 km grid (150 km) and over "
         "consecutive 15-day windows from the record start (time stamp: first day of "
-        "the window)."
+        "the window). Missing days are filled by linear interpolation in time; "
+        "see scripts/build_data.py."
     )
     output = os.path.join(OUTPUT_DIR, data.SNAPSHOT_FILE)
     snapshots.to_netcdf(output)
     print(output, flush=True)
 
 
-def write_example(years, times, x, y, example):
-    """The example forecast data at full resolution (float32)."""
+def write_example(daily, example):
+    """The example forecast data at full resolution (float32).
+
+    :param daily: The daily record with the missing days filled, lazy (dask), dims
+        (time, x, y).
+    :param example: The example config (configs/example.toml).
+    """
     fit_end = pd.Timestamp(example["fit_end"])
     fit_start = fit_end - pd.Timedelta(days=example["fit_window_days"])
     forecast_end = pd.Timestamp(example["forecast_end"])
-
-    # The full-resolution record as one lazy array, one dask chunk per 365 days of
-    # each year, without copying the yearly arrays
-    daily = xr.concat(
-        [
-            xr.DataArray(
-                days,
-                dims=["time", "x", "y"],
-                coords={"time": days_time, "x": x, "y": y},
-                name="concentration",
-            ).chunk({"time": 365})
-            for days, days_time in zip(years, times)
-        ],
-        dim="time",
-    ).fillna(0)
     record_end = pd.Timestamp(daily.time.values[-1])
 
     # Fixed mask: mean concentration over the whole record, as for the hindcast
@@ -225,7 +228,7 @@ def write_example(years, times, x, y, example):
                 "climatologies (days up to the fit end only) as daily series from "
                 "the start of the fit window to the end of the forecast, on the "
                 "masked cells (cell_x, cell_y index the grid). See "
-                "scripts/build_data_from_raw_obs.py."
+                "scripts/build_data.py."
             ),
             **{f"example_{key}": str(value) for key, value in example.items()},
             "record_end": f"{record_end:%Y-%m-%d}",

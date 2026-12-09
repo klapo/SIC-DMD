@@ -4,7 +4,7 @@ Sea ice concentration data: 15-day snapshots, fit/forecast times, mask, sea ice 
 The data are OSI SAF sea ice concentration coarsened from 25 km to 150 km (6 x 6
 cells), on a 72 x 72 grid. Concentration is a fraction (0-1) of the whole 150 km
 cell, so land counts as zero ice. The hindcast uses the 15-day snapshots of the
-whole record, in one file (scripts/build_data_from_raw_obs.py).
+whole record, in one file (scripts/build_data.py).
 
 - `open_snapshots`: the 15-day snapshots of the whole record
 - `fit_and_forecast_times`: snapshot times of one fit window and its forecast
@@ -17,8 +17,8 @@ import os
 import pandas as pd
 import xarray as xr
 
-# The 15-day snapshots of the whole record (also the mrCOSTS input)
-SNAPSHOT_FILE = "coarsened-15day.all-years.v2024-09-20.nc"
+# The 15-day snapshots of the whole record
+SNAPSHOT_FILE = "coarsened-15day.anemoi.v2026-12-09.nc"
 
 # Last day of the record: the last snapshot window holds only 2024-07-11 to 2024-07-14
 RECORD_END = "2024-07-14"

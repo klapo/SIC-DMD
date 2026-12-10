@@ -4,7 +4,7 @@ Figure 8: maps and probe time series of the example forecast at full resolution.
 
 Part 1: concentration maps on the map dates of configs/example.toml, one row each for
 the observations, IceDMD, DAP and both backward-looking climatologies (the bagged
-IceDMD mean is within 0.011 of IceDMD in every cell, so it gets no row).
+IceDMD mean is within 0.012 of IceDMD in every cell, so it gets no row).
 
 Part 2: daily concentration at the probe cells of configs/example.toml, over the
 probe time span (2023, as in the original Figure 8): observations,

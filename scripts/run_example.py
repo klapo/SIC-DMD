@@ -2,8 +2,8 @@
 """
 Run the paper's example forecast at full resolution (Figs 6-8).
 
-From the example data (scripts/build_example_data.py) and configs/example.toml, at
-the example fit end, on the daily full-resolution snapshots of the masked cells:
+From the example data (scripts/build_data.py) and configs/example.toml, at the
+example fit end, on the daily full-resolution snapshots of the masked cells:
 
 - IceDMD without bagging (configs/rank-5.toml);
 - IceDMD with bagging (configs/rank-5-bagging.toml): ensemble mean, spread and the

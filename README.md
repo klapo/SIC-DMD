@@ -10,13 +10,13 @@ This repository reproduces the figures and analysis of the manuscript "Multiscal
 It has two parts:
 
 - **mrCOSTS analysis** (Figs 1–5, S1): a multiresolution decomposition of the 150 km, 15-day sea ice concentration record, in a notebook.
-- **IceDMD forecasts** (Figs 6–8 and the hindcast): the `icedmd` package, a predictive DMD (BOPDMD with a constrained annual, half-annual and decaying mode), compared with damped anomaly persistence (DAP) and two backward-looking climatologies. The hindcast scores every method on the same 125 quarterly fit ends at 150 km and 15 days; the example forecast (Figs 6–8) runs at the full 25 km, daily resolution from 2022-12-01.
+- **IceDMD forecasts** (Figs 6–8 and the hindcast): the `icedmd` package, a predictive DMD (BOPDMD with a constrained annual, half-annual and decaying mode), compared with damped anomaly persistence (DAP) and two backward-looking climatologies. The hindcast scores every method, and the variants of a DMD ablation study (rank and eigenvalue constraints), on the same 125 quarterly fit ends at 150 km and 15 days; the example forecast (Figs 6–8) runs at the full 25 km, daily resolution from 2022-12-01.
 
 ## Requirements
 
 - Python 3.11 and the packages in `environment.yml`, including a pinned PyDMD commit (installed by conda, see below).
 - About 1 GB of disk for the hindcast and mrCOSTS inputs and outputs.
-- For the full-resolution example (Figs 6–8): the raw observations (23 GB) and enough memory to load them at once when building the example data (it has been run on a 16 GB laptop). The example output takes another 400 MB.
+- For the full-resolution example (Figs 6–8): the daily observations (772 MB), the example data built from them (295 MB) and the example output (400 MB). It has been run on a 16 GB laptop.
 - Linux or macOS; on Windows, use WSL.
 
 ## Setup
@@ -34,18 +34,17 @@ All commands below run from `scripts/` and take no options: the scripts use fixe
 
 The inputs are listed in [`data/README.md`](data/README.md).
 
-- The raw observations: OSI SAF v2.0 daily sea ice concentration on the 25 km grid, 1989–2024, processed into a pickle (`Antarctic_years_1989_2024i.pkl`, 23 GB) and available via Zenodo (https://doi.org/10.5281/zenodo.19679650). They are not provided through this repository. Download that file and add it to `data/`.
+These files are in git, in `data/`; the hindcast needs nothing else:
 
-Most of the downstream results, including the hindcasts and the mrCOSTS analysis, can be derived from the files included in the repository via git in `data/`:
+- `coarsened-15day.anemoi.v2026-12-09.nc` (18 MB): the observations averaged to 150 km and 15 days, used by the hindcast.
+- `coarsened-15day.all-years.v2024-09-20.nc` (36 MB): the earlier version of that file, from OSI SAF v2.0, used only by the mrCOSTS analysis.
+- `land-mask.nc` (1.5 MB): the land mask on the 25 km grid.
 
-- The observations coarsened to 15 days and 150 km x 150 km (`coarsened-15day.all-years.v2024-09-20.nc`, 36 MB). It is used by the hindcast and the mrCOSTS notebook.
-- A land mask (`land-mask.nc`).
+The full-resolution example (Figs 6–8) also needs the daily observations, which are not in git:
 
-To run the full-resolution example, you must first download the raw observations from Zenodo and run `build_data_from_raw_obs.py` (from `scripts/`) to create:
+- `OSI-SAF-sea-ice.anemoi.1989-01-01-2024-07-14.nc` (772 MB): OSI SAF daily sea ice concentration on the 25 km grid, 1989-01-01 to 2024-07-14, on Zenodo (to be uploaded). Put it into `data/`.
 
-- `example-2022-12-01.nc` (294 MB), which is used in the full-resolution example forecast (Figs 6–8).
-
-The same script also recreates the two files in git from the raw observations, identical to them.
+Then run `build_data.py` (from `scripts/`) to create `example-2022-12-01.nc` (295 MB), the input of the example forecast. The script also rebuilds the 15-day file of the hindcast.
 
 The mrCOSTS figures come from saved fits, which you download from Zenodo (to be uploaded) into `data/`:
 
@@ -65,14 +64,14 @@ python figure_ablation_regimes.py
 ## Example forecast (Figs 6–8)
 
 ```bash
-python build_data_from_raw_obs.py
+python build_data.py
 python run_example.py
 python figure_6_example_sia.py
 python figure_7_example_mae.py
 python figure_8_example_maps.py
 ```
 
-`build_data_from_raw_obs.py` needs the raw observations in `data/` and takes about 2 min. `run_example.py` takes about 2 min and writes a 400 MB output, which is not in git.
+`build_data.py` needs the daily observations in `data/`. `run_example.py` takes about 2 min and writes a 400 MB output, which is not in git.
 
 ## mrCOSTS analysis (Figs 1–5, S1)
 
@@ -86,7 +85,7 @@ By default (`fit = False`) it reads the saved fits from `data/mrCOSTS fits/` and
 
 ## Reproducibility notes
 
-- The figures and outputs in git were made with `environment.yml`. The BOPDMD fits without eigenvalue constraints (configs `none` and `naive-auto-rank`) depend on the BLAS/LAPACK build: other builds change a few fit ends, and the regime statistics by up to about 0.02 × 10⁶ km². The constrained fits, DAP and the climatologies reproduce to rounding.
+- The hindcast and example outputs in git were made with the package versions in `environment.yml`, but with another BLAS/LAPACK build. The BOPDMD fits without eigenvalue constraints (configs `rank-5-no-constraints`, `rank-4-no-constraints` and `naive-auto-rank`) depend on that build, so a rerun can differ at a few fit ends; in an earlier comparison this changed the regime statistics of |SIA error| by up to about 0.02 × 10⁶ km². IceDMD, the constrained rank-4 fits, DAP and the climatologies reproduce to rounding. The constrained automatic-rank fits (`auto-rank-constraints`) have not been compared between builds.
 - PyDMD is pinned to a commit of the `bopdmd-stability` branch of [klapo/PyDMD](https://github.com/klapo/PyDMD); the eigenvalue constraints the model uses exist only there.
 - The mrCOSTS band assignment depends on the scikit-learn version, which is pinned too.
 - Refitting mrCOSTS with the pinned PyDMD gives somewhat different results from the saved fits (e.g. band periods shift by a few percent) due to changes in PyDMD, so the paper's figures come from the saved fits.
@@ -119,16 +118,15 @@ src/icedmd/
   utils.py            small common operations
   hindcast_dmd.py     hindcast loop for IceDMD
   hindcast_dap.py     hindcast loop for DAP
-configs/              hindcast.toml, example.toml and one file per model variant
-scripts/              data from the raw observations, climatologies, hindcast,
+configs/              hindcast.toml, dmd-ablation.toml, example.toml and one file per
+                      model variant
+scripts/              data from the daily observations, climatologies, hindcast,
                       example, figures
 results/              hindcast outputs (in git) and the example output (not in git)
 data/                 inputs, see data/README.md
 figures/              figures
 mrCOSTS analysis/     the mrCOSTS notebook and its script version
 ```
-
-`build_data_from_raw_obs.py` builds all data files (the land mask, the 15-day file and the example data) from the raw observations on Zenodo. The example data are needed for Figs 6–8; the other two files are in git and come out identical (see `data/README.md`).
 
 ## Citation
 

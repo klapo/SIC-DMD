@@ -9,22 +9,22 @@ concentration from the Anemoi dataset, on the 432 x 432, 25 km grid, 1989-01-01 
 1. coarsened-15day.anemoi.v2026-12-09.nc: the 15-day snapshots for the hindcast.
    Each day is averaged over 6 x 6 blocks of cells yielding a 150 km grid. Time is
    averaged over consecutive 15-day windows starting from 1989-01-01.
-2. example-2022-12-01.nc: All data for the example forecast at 25 km resolution and
-   daily resolution (configs/example.toml). Includes
-   - The observed daily concentration from the start of the fit window (2022-12-01)
-   to the end of the record (2024-07-14)
-   - The stationary climatology computed from all times prior to 2022-12-01.
-   - Climatology + 10 year linear trend, computed pixel-by-pixel.
+2. example-2022-12-01.nc: all data for the example forecast at 25 km and daily
+   resolution (configs/example.toml), on the masked cells:
+   - the observed concentration from the start of the fit window (2020-12-01) to the
+     end of the record (2024-07-14);
+   - the all-prior-years climatology, from all days up to the fit end (2022-12-01);
+   - the climatology of the 10 years up to the fit end plus a linear trend, fitted
+     per cell and day of year.
+   Both climatologies run to the end of the forecast (2024-12-01).
 
 The observation file is already in the orientation of land-mask.nc and has land as
 zero ice. 37 days are missing (all-NaN fields, none after 2013-05-13); each is filled
-by linear interpolation in time from the valid days within 10 days, as in the
-old-vs-new comparison notebook (Ice_DMD/notebooks/Alan Turing). The file holds 10 GB
-of float32 data: it is read lazily, one year at a time for the snapshots and in
-blocks of grid rows for the example.
+by linear interpolation in time from the valid days within 10 days. The file holds
+10 GB of float32 data (uncompressed): it is read lazily, one year at a time for the
+snapshots and in blocks of grid rows for the example.
 
-This script never reads the withheld observations from 2024-07-15
-(scripts/build_withheld_data.py).
+This script never reads the withheld observations (from 2024-07-15).
 
 Usage:
 
@@ -124,8 +124,11 @@ def coarsen_year(days):
 def write_snapshots(coarsened, year_lengths):
     """The 15-day snapshot file from the coarsened years.
 
-    As in the data-prep notebook, the coarsened days are read as one dask chunk per
-    year and averaged over 15-day windows.
+    The coarsened days are joined as one dask chunk per year and averaged over
+    consecutive 15-day windows from the first day of the record.
+
+    :param coarsened: Coarsened daily concentration, one dataset per year.
+    :param year_lengths: Number of days in each year.
     """
     daily = xr.concat(coarsened, dim="time").chunk({"time": tuple(year_lengths)})
     snapshots = daily.resample(time="15D").mean().compute()

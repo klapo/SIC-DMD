@@ -4,6 +4,7 @@
 configs = [
     "rank-5-no-constraints",
     "naive-auto-rank",
+    "auto-rank-constraints",
     "rank-4",
     "rank-4-no-constraints",
 ]

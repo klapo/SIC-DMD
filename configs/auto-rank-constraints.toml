@@ -1,0 +1,21 @@
+# BOPDMD at PyDMD's automatic rank (svd_rank = 0, optimal hard threshold; it varies
+# between fit windows) with eigenvalue constraints. Mimics the common practice of
+# removing growing modes. Differs from naive-auto-rank only in the constraints.
+# The fit window and forecast length are in hindcast.toml.
+model = "predictive_dmd"
+
+[bopdmd]
+svd_rank = 0
+use_proj = true
+# "stable": Re(eigenvalue) <= 0, so modes can only persist or decay, never grow
+eig_constraints = ["stable", "conjugate_pairs"]
+
+[initial_guess]
+# None: PyDMD makes its own initial guess (a fixed one is not possible, since it
+# needs one eigenvalue per mode and the rank varies)
+periods_days = []
+include_dc = false
+
+[bagging]
+num_trials = 0
+trial_size = 0.2

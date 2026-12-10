@@ -2,11 +2,12 @@
 """
 Regime summary of the hindcast: first-year MAE and |SIA error| per regime.
 
-Two panels, one per error. For every hindcast output (climatology baselines,
-predictive DMD configs, DAP) and every regime of the fit end: the median as a filled
-marker with the interquartile range as a bar, and the mean as an open marker. All
-forecast snapshots with lead <= max_lead_days (configs/hindcast.toml) of all fit ends
-in a regime are pooled.
+Two panels, one per error. For every hindcast output (climatology baselines, the
+predictive DMD at rank 5 and rank 4 with constraints and initial guess, DAP) and every
+regime of the fit end: the median as a filled marker with the interquartile range as a
+bar, and the mean as an open marker. All forecast snapshots with lead <= max_lead_days
+(configs/hindcast.toml) of all fit ends in a regime are pooled. The other DMD variants
+of the ablation study are in figure_ablation_regimes.py.
 
 Run scripts/run_hindcast.py first.
 
@@ -18,7 +19,6 @@ Usage:
 import os
 import tomllib
 
-import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
@@ -52,9 +52,8 @@ sns.set_palette(sns.color_palette(tol_bright_reorder))
 OUTPUTS = {
     "climatology-all-prior-years": ("Climatology, all prior years", "#BBBBBB"),
     "climatology-lookback-trend": ("Climatology, 10-yr + trend", "#66CCEE"),
-    "rank-5": ("IceDMD", "#4477AA"),
-    "rank-5-no-constraints": ("IceDMD, no constraints or initial guess", "#CCBB44"),
-    "naive-auto-rank": ("BOPDMD defaults, automatic rank", "#EE6677"),
+    "rank-5": ("IceDMD (rank 5)", "#4477AA"),
+    "rank-4": ("DMD, rank 4 (zero mean)", "#CCBB44"),
     "dap": ("DAP", "#228833"),
 }
 
@@ -104,16 +103,9 @@ def main():
         ax.set_xticks(x)
         ax.set_xticklabels(list(regimes))
         ax.set_xlabel("Regime of the fit end")
-        # Log scale: the out-of-the-box BOPDMD errors are 3-10 times the others
-        ax.set_yscale("log")
         ax.grid(axis="x", visible=False)
-        ax.grid(axis="y", which="minor", linewidth=0.4, alpha=0.5)
-        ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
-    # Plain tick labels, set after the log scale so they are not replaced
-    axes[0].set_yticks([5, 10, 20, 40], labels=["5", "10", "20", "40"])
-    axes[1].set_yticks(
-        [0.1, 0.2, 0.5, 1, 2, 5], labels=["0.1", "0.2", "0.5", "1", "2", "5"]
-    )
+    # The MAE axis covers only the data range; the |SIA error| axis starts at 0
+    axes[1].set_ylim(bottom=0)
 
     # Legend: models, plus the meaning of the markers
     handles, labels = axes[0].get_legend_handles_labels()

@@ -67,7 +67,7 @@ python figure_ablation_regimes.py
 
 ## Withheld validation
 
-IceDMD (rank 5 and rank 4), DAP and the two climatologies were also scored on observations that played no part in developing them: OSI SAF sea ice concentration (OSI-438, v3.0) from 2024-07-15, the day after the training/validation period ends, to 2026-11-11. The code, model configs, fit ends, mask and metrics were frozen first (git tag `withheld-freeze`), and the evaluation then ran once on 2026-12-11. Before that run, the new observations were used only for data checks and for maps of a single day as a sanity check (2024-12-22). No forecast or analysis used the withheld data before the run.
+IceDMD (rank 5 and rank 4), DAP and the two climatologies were also scored on observations that played no part in developing them: OSI SAF sea ice concentration (OSI-438, v3.0) from 2024-07-15, the day after the training/validation period ends, to 2026-11-11. The code, model configs, fit ends, mask and metrics were frozen first (git tag `withheld-freeze`), and the evaluation then ran once on 2026-12-11. Before that run, the new observations were used only for data checks and for maps of a single day as a sanity check (2024-12-22). No forecast or analysis used the withheld data before the run. Every look at them is listed in [`data/withheld-blinding-log.md`](data/withheld-blinding-log.md).
 
 ```bash
 python build_withheld_data.py

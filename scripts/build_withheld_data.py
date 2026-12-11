@@ -9,8 +9,9 @@ split so that we have continuous 15-day blocks and a last window in the test spl
 fewer than 15 days is dropped.
 
 With `dry_run = true` in configs/withheld.toml, the withheld file is not opened: the
-last two years of the record take its place. See the blinding log for a record of all
-times the test split was touched prior to making the formal test evaluation.
+last two years of the record take its place. See data/withheld-blinding-log.md for a
+record of all times the test split was touched prior to making the formal test
+evaluation.
 
 Reads from data/:
 

@@ -8,6 +8,8 @@ Figures of the withheld validation.
    with the withheld period as a fifth regime, which pools all forecasts of
    scripts/run_withheld.py. Median as a filled marker, interquartile range as a bar,
    mean as an open marker.
+3. withheld-summary: the withheld period of figure 2 on its own, one row per method
+   (shown in the README).
 
 Only the scored snapshots are used (`scored` in the outputs of run_withheld.py). With
 `dry_run = true` in configs/withheld.toml, the dry-run results are shown instead and
@@ -88,6 +90,9 @@ def main():
         "withheld-first-forecast": plot_first_forecast(withheld_results, dry_run),
         "withheld-regimes": plot_regimes(
             hindcast_results, withheld_results, hindcast, dry_run
+        ),
+        "withheld-summary": plot_summary(
+            withheld_results, hindcast["max_lead_days"], dry_run
         ),
     }
     for name, fig in figures.items():
@@ -243,6 +248,78 @@ def plot_regimes(hindcast_results, withheld_results, hindcast, dry_run):
     fig.suptitle(
         f"First-year forecast errors (lead ≤ {max_lead_days} days): {n_old} fit ends "
         f"in the hindcast, {n_new} in the {new_regime}{'' if dry_run else ' period'}",
+        y=1.0,
+    )
+    fig.tight_layout()
+    return fig
+
+
+def plot_summary(withheld_results, max_lead_days, dry_run):
+    """Error statistics of the withheld period, pooled over all forecasts.
+
+    :param withheld_results: Dict of output name -> Dataset of run_withheld.py.
+    :param max_lead_days: Longest lead to include.
+    :param dry_run: Whether the results are from a dry run, for the title.
+    :return: The figure.
+    """
+    # Plot the statistics of the scored snapshots, one row per method
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.4), sharey=True)
+    for row, (name, (_, colour)) in enumerate(OUTPUTS.items()):
+        result = withheld_results[name]
+        for ax, errors in zip(axes, [100 * result.mae, abs(result.sia_error)]):
+            stats = evaluate.regime_statistics(
+                errors.where(result.scored),
+                result.lead_days,
+                {"all": ["1989-01-01", "2100-01-01"]},
+                max_lead_days,
+            ).loc["all"]
+            ax.hlines(row, stats["q25"], stats["q75"], color=colour, linewidth=2)
+            ax.plot(stats["median"], row, "o", color=colour, markersize=5.5)
+            ax.plot(
+                stats["mean"],
+                row,
+                "D",
+                markerfacecolor="white",
+                markeredgecolor=colour,
+                markersize=4,
+            )
+
+    # Label the axes, with the first method at the top
+    axes[0].set_yticks(range(len(OUTPUTS)), [label for label, _ in OUTPUTS.values()])
+    axes[0].set_ylim(len(OUTPUTS) - 0.5, -0.5)
+    axes[0].set_xlabel("MAE (percentage points)")
+    axes[1].set_xlabel("|SIA error| (10$^6$ km$^2$)")
+    axes[0].set_title("(a) Sea ice concentration", loc="left")
+    axes[1].set_title("(b) Sea ice area", loc="left")
+    for ax in axes:
+        ax.set_xlim(left=0)
+        ax.grid(axis="y", visible=False)
+
+    # Legend: the meaning of the markers
+    handles = [
+        plt.Line2D([], [], color="0.3", marker="o", markersize=5.5, linewidth=2),
+        plt.Line2D(
+            [],
+            [],
+            color="0.3",
+            marker="D",
+            markerfacecolor="white",
+            markersize=4,
+            linestyle="none",
+        ),
+    ]
+    fig.legend(
+        handles,
+        ["Median and interquartile range", "Mean"],
+        loc="upper center",
+        ncol=2,
+        frameon=False,
+        bbox_to_anchor=(0.5, 0.03),
+    )
+    period = "dry run" if dry_run else "withheld period"
+    fig.suptitle(
+        f"First-year forecast errors (lead ≤ {max_lead_days} days): "
+        f"{result.fit_end.size} forecasts in the {period}",
         y=1.0,
     )
     fig.tight_layout()

@@ -58,7 +58,7 @@ OUTPUTS = {
     "climatology-all-prior-years": ("Climatology, all prior years", "#BBBBBB"),
     "climatology-lookback-trend": ("Climatology, 10-yr + trend", "#66CCEE"),
     "rank-5": ("IceDMD (rank 5)", "#4477AA"),
-    "rank-4": ("DMD, rank 4 (zero mean)", "#CCBB44"),
+    "rank-4": ("IceDMD (rank 4)", "#CCBB44"),
     "dap": ("DAP", "#228833"),
 }
 

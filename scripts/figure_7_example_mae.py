@@ -2,10 +2,9 @@
 """
 Figure 7: concentration error of the example forecast at full resolution.
 
-Daily MAE over the masked cells (percentage points) of IceDMD (without and with
-bagging; the bagged line is the ensemble mean), DAP and both backward-looking
-climatologies, over the one-year forecast from the example fit end. The map dates of
-Figure 8 are marked.
+Daily MAE over the masked cells (percentage points) of IceDMD (without bagging), DAP
+and both backward-looking climatologies, over the one-year forecast from the example fit
+end. The map dates of Figure 8 are marked.
 
 Run scripts/run_example.py first.
 
@@ -49,8 +48,7 @@ FORECASTS = {
     "climatology_all_prior_years": ("Climatology, all prior years", "#BBBBBB", "-"),
     "climatology_lookback_trend": ("Climatology, 10-yr + trend", "#66CCEE", "-"),
     "dap": ("DAP", "#228833", "-"),
-    "icedmd": ("IceDMD", "#4477AA", "-"),
-    "icedmd_bagging": ("IceDMD with bagging (ensemble mean)", "#4477AA", "--"),
+    "icedmd": ("IceDMD (rank 5)", "#4477AA", "-"),
 }
 
 
@@ -79,7 +77,7 @@ def main():
     ax.legend(
         loc="upper center",
         bbox_to_anchor=(0.5, -0.12),
-        ncol=3,
+        ncol=4,
         frameon=False,
         fontsize=7,
     )

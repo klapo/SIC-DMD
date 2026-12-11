@@ -61,9 +61,9 @@ DASHED = (0, (2, 1))
 # Hindcast outputs, legend labels, colours and line styles, in plotting order
 OUTPUTS = {
     "climatology-all-prior-years": ("Climatology, all prior years", "#BBBBBB", "-"),
-    "rank-5": ("Rank 5 (IceDMD)", "#4477AA", "-"),
+    "rank-5": ("IceDMD (rank 5)", "#4477AA", "-"),
     "rank-5-no-constraints": ("Rank 5, no constraints", "#4477AA", DASHED),
-    "rank-4": ("Rank 4 (zero mean)", "#CCBB44", "-"),
+    "rank-4": ("IceDMD (rank 4)", "#CCBB44", "-"),
     "rank-4-no-constraints": ("Rank 4, no constraints", "#CCBB44", DASHED),
     "auto-rank-constraints": ("Automatic rank, stable", "#EE6677", "-"),
     "naive-auto-rank": ("Automatic rank, no constraints", "#EE6677", DASHED),

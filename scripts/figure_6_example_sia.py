@@ -47,8 +47,12 @@ FORECASTS = {
     "climatology_all_prior_years": ("Climatology, all prior years", "#BBBBBB", "-"),
     "climatology_lookback_trend": ("Climatology, 10-yr + trend", "#66CCEE", "-"),
     "dap": ("DAP", "#228833", "-"),
-    "icedmd": ("IceDMD", "#4477AA", "-"),
-    "icedmd_bagging": ("IceDMD with bagging (mean, 95% of members)", "#4477AA", "--"),
+    "icedmd": ("IceDMD (rank 5)", "#4477AA", "-"),
+    "icedmd_bagging": (
+        "IceDMD (rank 5) with bagging (mean, 95% of members)",
+        "#4477AA",
+        "--",
+    ),
 }
 
 

@@ -60,7 +60,7 @@ ICE_CMAP = LinearSegmentedColormap.from_list("ocean_ice", ["#1B2444", "#FFFFFF"]
 
 # Forecasts, labels and colours (as in Figures 6 and 7 and the regime figure)
 FORECASTS = {
-    "icedmd": ("IceDMD", "#4477AA"),
+    "icedmd": ("IceDMD (rank 5)", "#4477AA"),
     "dap": ("DAP", "#228833"),
     "climatology_all_prior_years": ("Climatology, all prior years", "#BBBBBB"),
     "climatology_lookback_trend": ("Climatology, 10-yr + trend", "#66CCEE"),
@@ -141,7 +141,7 @@ def main():
             color="#4477AA",
             alpha=0.25,
             linewidth=0,
-            label="IceDMD with bagging (mean ± 2 std)",
+            label="IceDMD (rank 5) with bagging (mean ± 2 std)",
         )
         for name, (label, colour) in FORECASTS.items():
             ax.plot(

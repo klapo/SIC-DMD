@@ -4,7 +4,7 @@
 
 # If true, the scripts use only the record: the period in [dry_run_period], two years
 # earlier, stands in for the withheld one. Outputs go to the dry-run/ folders.
-dry_run = true
+dry_run = false
 
 # Model configs (configs/<name>.toml); both climatologies are always scored too
 configs = ["rank-5", "rank-4", "dap"]

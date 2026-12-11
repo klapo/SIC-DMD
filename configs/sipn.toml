@@ -1,0 +1,15 @@
+# Monthly sea ice area forecasts for SIPN South (scripts/SIPN_forecast.py). The fit
+# window and the mask are as in hindcast.toml.
+
+# First and last month of the forecast. SIPN South asks for forecasts initialized in
+# 2026 that extend at least 6 months into 2027 (diagnostic 5, long forecasts).
+first_month = "2026-12"
+last_month = "2027-06"
+
+# Name of the contributing group in the file names
+group_name = "IceDMD"
+
+# Forecast number of each model config (configs/<name>.toml) in the file names
+[forecast_ids]
+rank-5 = "001"
+dap = "002"

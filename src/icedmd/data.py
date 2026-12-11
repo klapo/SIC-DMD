@@ -10,6 +10,8 @@ whole record, in one file (scripts/build_data.py).
 - `fit_and_forecast_times`: snapshot times of one fit window and its forecast
 - `mask_mean_concentration`: cells whose mean concentration exceeds a threshold
 - `sea_ice_area`: sea ice area (10^6 km^2) over the masked cells
+- `coarsen_days`: daily 25 km concentration averaged to the 150 km grid
+- `average_15day`: the 15-day snapshots from the coarsened days
 """
 
 import os
@@ -23,8 +25,11 @@ SNAPSHOT_FILE = "coarsened-15day.anemoi.v2026-12-09.nc"
 # Last day of the record: the last snapshot window holds only 2024-07-11 to 2024-07-14
 RECORD_END = "2024-07-14"
 
+# Cells per block in each direction: 6 x 25 km = 150 km
+BLOCK = 6
+
 # Area of one 150 km cell (6 x 6 cells of 25 km), in km^2
-CELL_AREA_KM2 = (25 * 6) ** 2
+CELL_AREA_KM2 = (25 * BLOCK) ** 2
 
 
 def open_snapshots(data_dir, file_name=SNAPSHOT_FILE):
@@ -89,3 +94,34 @@ def sea_ice_area(concentration, mask, cell_area_km2=CELL_AREA_KM2):
     :return: Sea ice area in 10^6 km^2, dims (time,) or a scalar.
     """
     return concentration.where(mask, 0).sum(["x", "y"]) * cell_area_km2 / 1e6
+
+
+def coarsen_days(days):
+    """Daily 25 km concentration averaged over 6 x 6 blocks (x, then y).
+
+    :param days: Daily concentration, DataArray with dims (time, x, y), in memory.
+    :return: Dataset with the coarsened `concentration`.
+    """
+    return (
+        days.to_dataset(name="concentration")
+        .coarsen(x=BLOCK, boundary="trim")
+        .mean()
+        .coarsen(y=BLOCK, boundary="trim")
+        .mean()
+    )
+
+
+def average_15day(coarsened):
+    """15-day snapshots from the coarsened days.
+
+    The days are joined as one dask chunk per dataset and averaged over consecutive
+    15-day windows from the first day; each snapshot is stamped with the first day of
+    its window.
+
+    :param coarsened: List of coarsened daily datasets (`coarsen_days`), consecutive in
+        time, e.g. one per year.
+    :return: Dataset with the 15-day `concentration`, in memory.
+    """
+    lengths = tuple(days.time.size for days in coarsened)
+    daily = xr.concat(coarsened, dim="time").chunk({"time": lengths})
+    return daily.resample(time="15D").mean().compute()

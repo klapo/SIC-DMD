@@ -31,3 +31,9 @@ results/example-*.nc
 
 # Withheld validation observations from 2024-07-15 (Zenodo, not in git)
 data/OSI-SAF-sea-ice.*.nc
+
+# 15-day snapshots of the withheld period (from scripts/build_withheld_data.py) and all
+# dry-run outputs
+data/coarsened-15day.anemoi.withheld*.nc
+results/dry-run/
+figures/dry-run/

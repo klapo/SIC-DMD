@@ -118,6 +118,7 @@ src/icedmd/
   utils.py            small common operations
   hindcast_dmd.py     hindcast loop for IceDMD
   hindcast_dap.py     hindcast loop for DAP
+  hindcast_climatology.py  scores of the climatologies on the hindcast's fit ends
 configs/              hindcast.toml, dmd-ablation.toml, example.toml and one file per
                       model variant
 scripts/              data from the daily observations, climatologies, hindcast,

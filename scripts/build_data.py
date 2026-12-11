@@ -50,8 +50,6 @@ CONFIG_DIR = os.path.join(REPO_DIR, "configs")
 
 FIRST_YEAR = 1989
 LAST_YEAR = 2024
-# Cells per block in each direction: 6 x 25 km = 150 km
-BLOCK = 6
 # Grid rows (x) per block for the full-resolution climatologies
 ROWS_PER_BLOCK = 48
 
@@ -67,14 +65,14 @@ def main():
     # at a time
     t_start = time.time()
     coarsened = [
-        coarsen_year(daily.sel(time=str(year)).load())
+        data.coarsen_days(daily.sel(time=str(year)).load())
         for year in range(FIRST_YEAR, LAST_YEAR + 1)
     ]
     print(
         f"coarsened {len(coarsened)} years in {time.time() - t_start:.0f} s",
         flush=True,
     )
-    write_snapshots(coarsened, [year.time.size for year in coarsened])
+    write_snapshots(coarsened)
     del coarsened
 
     #  Then keep the full-resolution record for the full-resolution example.
@@ -110,34 +108,18 @@ def fill_missing_days(daily, max_gap_days=10):
     )
 
 
-def coarsen_year(days):
-    """One year of daily concentration averaged over 6 x 6 blocks (x, then y)."""
-    return (
-        days.to_dataset(name="concentration")
-        .coarsen(x=BLOCK, boundary="trim")
-        .mean()
-        .coarsen(y=BLOCK, boundary="trim")
-        .mean()
-    )
-
-
-def write_snapshots(coarsened, year_lengths):
+def write_snapshots(coarsened):
     """The 15-day snapshot file from the coarsened years.
 
-    The coarsened days are joined as one dask chunk per year and averaged over
-    consecutive 15-day windows from the first day of the record.
-
     :param coarsened: Coarsened daily concentration, one dataset per year.
-    :param year_lengths: Number of days in each year.
     """
-    daily = xr.concat(coarsened, dim="time").chunk({"time": tuple(year_lengths)})
-    snapshots = daily.resample(time="15D").mean().compute()
+    snapshots = data.average_15day(coarsened)
     snapshots.attrs["description"] = (
         "OSI SAF sea ice concentration from the Anemoi dataset (fraction of the "
         "cell, land as zero ice) "
-        f"averaged over {BLOCK} x {BLOCK} cells of the 25 km grid (150 km) and over "
-        "consecutive 15-day windows from the record start (time stamp: first day of "
-        "the window). Missing days are filled by linear interpolation in time; "
+        f"averaged over {data.BLOCK} x {data.BLOCK} cells of the 25 km grid (150 km) "
+        "and over consecutive 15-day windows from the record start (time stamp: first "
+        "day of the window). Missing days are filled by linear interpolation in time; "
         "see scripts/build_data.py."
     )
     output = os.path.join(OUTPUT_DIR, data.SNAPSHOT_FILE)

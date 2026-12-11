@@ -1,0 +1,33 @@
+# Withheld validation: quarterly forecasts on the observations after the record end
+# (2024-07-14), which played no part in developing the models. Everything not set here
+# is as in hindcast.toml (fit window, climatologies, mask, longest lead).
+
+# If true, the scripts use only the record: the period in [dry_run_period], two years
+# earlier, stands in for the withheld one. Outputs go to the dry-run/ folders.
+dry_run = true
+
+# Model configs (configs/<name>.toml); both climatologies are always scored too
+configs = ["rank-5", "rank-4", "dap"]
+
+# A fit end every six 15-day windows, so that each fit ends with its last window
+fit_end_frequency = "90D"
+# One-year forecasts: 24 windows of 15 days
+forecast_days = 360
+
+[withheld_period]
+# End of the record's last full 15-day window. Later windows come from
+# scripts/build_withheld_data.py.
+record_until = "2024-07-10"
+# The last fit end leaves 210 days of observations to score
+fit_end_first = "2024-07-10"
+fit_end_last = "2026-04-01"
+# First window without record days; the window before it (2024-07-11 to 07-25) holds
+# the last 4 days of the record and is not scored
+first_scored_window = "2024-07-26"
+
+[dry_run_period]
+# The same, 49 windows (735 days) earlier. The last fit end leaves 195 days to score.
+record_until = "2022-07-06"
+fit_end_first = "2022-07-06"
+fit_end_last = "2023-12-28"
+first_scored_window = "2022-07-22"

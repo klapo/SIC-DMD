@@ -1,27 +1,29 @@
 """
 Backward-looking climatologies of sea ice concentration, used as forecast baselines.
 
-Both baselines use only data up to the fit end, never the forecast years:
+Climatologies are constructed from the start of the data up to the end of the training
+interval so that information never leaks forward.
 
-- all prior years: the climatology of the whole record up to the fit end;
+- all prior years: the climatology of the whole record up to the end of the training
+interval.
 - 10-yr look-back + linear trend: the climatology of the last 10 years before the
-  fit end, plus a linear trend of the climatological anomaly fitted per cell and
-  position in the annual cycle over the same years and extrapolated to each target.
+  end of the training interval with a linear trend of the climatological anomaly
+  fitted per cell and position in the annual cycle over the same years and
+  extrapolated to each target.
 
 Each comes in two versions, named by their input:
 
-- `all_prior_years_15day`, `lookback_trend_15day`: from the 15-day snapshots, used
-  by the hindcast and the ablation (scripts/build_climatologies.py);
-- `all_prior_years_daily`, `lookback_trend_daily`: from daily data, used by the
-  full-resolution example (scripts/build_data.py).
-
-`write_cache` stores climatologies with the inputs that made them.
+- `all_prior_years_15day`, `lookback_trend_15day`: come from the 15-day snapshots, used
+by the hindcast and the ablation study (scripts/build_climatologies.py).
+- `all_prior_years_daily`, `lookback_trend_daily`: come from the original daily data,
+used by the full-resolution example (scripts/build_data.py).
 
 The 15-day versions use the snapshots stamped on or before the fit end, the same
-cut-off as the fit. The 15-day windows run on from the record start and drift
-through the calendar, so each target snapshot gets, from every earlier year, the
-snapshots linearly interpolated to its position in the annual cycle (the centre of
-its window, on a 365-day calendar).
+cut-off as when fitting the predictive models. The 15-day intervals are calculated from
+the start of the observations which causes intervals to drift through the calendar
+causing slight offsets when computing the climatologies. To solve this issue,
+historical snapshots are linearly interpolated to the target snapshot's position in the
+annual cycle (the centre of its window, on a 365-day calendar).
 
 The daily versions are cut at the fit end day. They use a 365-day calendar
 (29 February dropped), laid out on the real calendar of the target days (29 February
@@ -37,6 +39,8 @@ import os
 import numpy as np
 import pandas as pd
 import xarray as xr
+
+from icedmd import data, utils
 
 # Fewer days than this before the fit end give no climatology
 MIN_DAYS = 4 * 365
@@ -253,6 +257,112 @@ def lookback_trend_daily(daily, fit_end, days, years=10, min_days=MIN_DAYS):
     series = series.clip(0.0, 1.0).drop_vars("dayofyear")
     series = series.convert_calendar("standard", missing=np.nan)
     return series.interpolate_na("time").transpose("time", "x", "y")
+
+
+def build_cache(snapshots, mask, record_end, fit_ends, settings):
+    """Both 15-day climatologies on the fit and forecast snapshots of each fit end.
+
+    A fit end is skipped if its fit window starts before the first snapshot, if it has
+    fewer than `min_forecast_snapshots` forecast snapshots, or if a climatology has too
+    few days.
+
+    :param snapshots: 15-day snapshots, dims (time, x, y), in memory.
+    :param mask: Boolean mask of the cells to use, dims (x, y).
+    :param record_end: Last day of the data (end of the last window).
+    :param fit_ends: Fit ends (DatetimeIndex).
+    :param settings: Dict with fit_window_days, forecast_days, min_forecast_snapshots,
+        min_climatology_days and lookback_trend_years (configs/hindcast.toml).
+    :return: Dataset with the climatologies (fit_end, snapshot, cell), the snapshot
+        times, the number of fit snapshots and the mask; padded with NaN/NaT to the
+        largest number of snapshots per fit end.
+    """
+    snapshot_cells = utils.to_space_time(snapshots.values, mask.values).T
+    snapshot_times = snapshots.time.values
+    record_start = pd.Timestamp(snapshot_times[0])
+
+    # One row per usable fit end; snapshots are the fit window then the forecast
+    rows = []
+    for fit_end in fit_ends:
+        fit_times, forecast_times = data.fit_and_forecast_times(
+            snapshot_times,
+            fit_end,
+            settings["fit_window_days"],
+            settings["forecast_days"],
+        )
+        fit_start = fit_end - pd.Timedelta(days=settings["fit_window_days"])
+        if fit_start < record_start:
+            continue
+        if forecast_times.size < settings["min_forecast_snapshots"]:
+            continue
+        target_times = np.concatenate([fit_times, forecast_times])
+
+        all_prior = all_prior_years_15day(
+            snapshot_cells,
+            snapshot_times,
+            record_end,
+            fit_end,
+            target_times,
+            settings["min_climatology_days"],
+        )
+        lookback_trend = lookback_trend_15day(
+            snapshot_cells,
+            snapshot_times,
+            record_end,
+            fit_end,
+            target_times,
+            settings["lookback_trend_years"],
+            settings["min_climatology_days"],
+        )
+        if all_prior is None or lookback_trend is None:
+            continue
+
+        rows.append(
+            {
+                "fit_end": fit_end,
+                "snapshot_time": target_times,
+                "n_fit": fit_times.size,
+                "all_prior_years": all_prior,
+                "lookback_trend": lookback_trend,
+            }
+        )
+
+    # Pad to a common number of snapshots per fit end
+    n_cells = int(mask.sum())
+    n_snapshots = max(row["snapshot_time"].size for row in rows)
+    shape = (len(rows), n_snapshots, n_cells)
+    all_prior_years = np.full(shape, np.nan, dtype="float32")
+    lookback_trend = np.full(shape, np.nan, dtype="float32")
+    snapshot_time = np.full(
+        (len(rows), n_snapshots), np.datetime64("NaT"), "datetime64[ns]"
+    )
+    for n_row, row in enumerate(rows):
+        n = row["snapshot_time"].size
+        all_prior_years[n_row, :n] = row["all_prior_years"]
+        lookback_trend[n_row, :n] = row["lookback_trend"]
+        snapshot_time[n_row, :n] = row["snapshot_time"]
+
+    return xr.Dataset(
+        {
+            "all_prior_years": (["fit_end", "snapshot", "cell"], all_prior_years),
+            "lookback_trend": (["fit_end", "snapshot", "cell"], lookback_trend),
+            "snapshot_time": (["fit_end", "snapshot"], snapshot_time),
+            "n_fit": ("fit_end", [row["n_fit"] for row in rows]),
+            "mask": (["x", "y"], mask.values),
+        },
+        coords={
+            "fit_end": [row["fit_end"] for row in rows],
+            "x": mask.x.values,
+            "y": mask.y.values,
+        },
+        attrs={
+            "description": (
+                "Backward-looking climatologies (snapshots up to each fit end only) "
+                "on the fit snapshots (first n_fit) and forecast snapshots of each fit "
+                "end, masked cells in the order of utils.to_space_time; see "
+                "icedmd.climatology and scripts/build_climatologies.py"
+            ),
+        },
+    )
 
 
 def write_cache(path, climatologies, inputs):

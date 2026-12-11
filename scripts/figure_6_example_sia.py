@@ -75,7 +75,7 @@ def main():
         )
 
     # Observations over the forecast period, thicker than the forecasts
-    observed = example.observed.sel(time=slice(forecast_time[0], None))
+    observed = example.observed.sel(time=forecast_time)
     observed_sia = observed.sum("cell") * cell_area_km2 / 1e6
     ax.plot(observed.time, observed_sia, color="black", linewidth=1.8, label="Observed")
 

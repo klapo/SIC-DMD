@@ -4,8 +4,8 @@ Figure 7: concentration error of the example forecast at full resolution.
 
 Daily MAE over the masked cells (percentage points) of IceDMD (without and with
 bagging; the bagged line is the ensemble mean), DAP and both backward-looking
-climatologies, from the example fit end to the end of the observations. The map
-dates of Figure 8 are marked.
+climatologies, over the one-year forecast from the example fit end. The map dates of
+Figure 8 are marked.
 
 Run scripts/run_example.py first.
 
@@ -17,7 +17,6 @@ Usage:
 import os
 
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import seaborn as sns
 import tomllib
@@ -59,14 +58,13 @@ def main():
     result = xr.load_dataset(EXAMPLE_RESULTS)
     with open(os.path.join(CONFIG_DIR, "example.toml"), "rb") as f:
         example = tomllib.load(f)
-    observed = np.isfinite(result.observed_sia.values)
-    forecast_time = result.forecast_time.values[observed]
+    forecast_time = result.forecast_time.values
 
     fig, ax = plt.subplots(figsize=(7.0, 2.6))
     for name, (label, colour, style) in FORECASTS.items():
         ax.plot(
             forecast_time,
-            100 * result[f"{name}_mae"].values[observed],
+            100 * result[f"{name}_mae"],
             color=colour,
             linestyle=style,
             linewidth=1.2,

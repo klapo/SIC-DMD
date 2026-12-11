@@ -16,7 +16,7 @@ concentration from the Anemoi dataset, on the 432 x 432, 25 km grid, 1989-01-01 
    - the all-prior-years climatology, from all days up to the fit end (2022-12-01);
    - the climatology of the 10 years up to the fit end plus a linear trend, fitted
      per cell and day of year.
-   Both climatologies run to the end of the forecast (2024-12-01).
+   Both climatologies run to the end of the forecast (2023-12-01).
 
 The observation file is already in the orientation of land-mask.nc and has land as
 zero ice. 37 days are missing (all-NaN fields, none after 2013-05-13); each is filled

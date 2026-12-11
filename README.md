@@ -10,13 +10,13 @@ This repository reproduces the figures and analysis of the manuscript "Multiscal
 It has two parts:
 
 - **mrCOSTS analysis** (Figs 1–5, S1): a multiresolution decomposition of the 150 km, 15-day sea ice concentration record, in a notebook.
-- **IceDMD forecasts** (Figs 6–8 and the hindcast): the `icedmd` package, a predictive DMD (BOPDMD with a constrained annual, half-annual and decaying mode), compared with damped anomaly persistence (DAP) and two backward-looking climatologies. The hindcast scores every method, and the variants of a DMD ablation study (rank and eigenvalue constraints), on the same 125 quarterly fit ends at 150 km and 15 days; the example forecast (Figs 6–8) runs at the full 25 km, daily resolution from 2022-12-01.
+- **IceDMD forecasts** (Figs 6–8 and the hindcast): the `icedmd` package, a predictive DMD (BOPDMD with a constrained annual, half-annual and decaying mode), compared with damped anomaly persistence (DAP) and two backward-looking climatologies. The hindcast scores every method, and the variants of a DMD ablation study (rank and eigenvalue constraints), on the same 125 quarterly fit ends at 150 km and 15 days; the example forecast (Figs 6–8) runs for one year at the full 25 km, daily resolution from 2022-12-01.
 
 ## Requirements
 
 - Python 3.11 and the packages in `environment.yml`, including a pinned PyDMD commit (installed by conda, see below).
 - About 1 GB of disk for the hindcast and mrCOSTS inputs and outputs.
-- For the full-resolution example (Figs 6–8): the daily observations (772 MB), the example data built from them (295 MB) and the example output (400 MB). It has been run on a 16 GB laptop.
+- For the full-resolution example (Figs 6–8): the daily observations (772 MB), the example data built from them (295 MB) and the example output (200 MB). It has been run on a 16 GB laptop.
 - Linux or macOS; on Windows, use WSL.
 
 ## Setup
@@ -71,7 +71,7 @@ python figure_7_example_mae.py
 python figure_8_example_maps.py
 ```
 
-`build_data.py` needs the daily observations in `data/`. `run_example.py` takes about 2 min and writes a 400 MB output, which is not in git.
+`build_data.py` needs the daily observations in `data/`. `run_example.py` takes about 1 min and writes a 200 MB output, which is not in git.
 
 ## mrCOSTS analysis (Figs 1–5, S1)
 

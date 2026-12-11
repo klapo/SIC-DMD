@@ -3,8 +3,8 @@
 # Fit end on the quarterly hindcast grid; the 2-yr fit window ends here
 fit_end = "2022-12-01"
 fit_window_days = 730
-# Models are forecast to here; observations end with the record (2024-07-14)
-forecast_end = "2024-12-01"
+# Models are forecast to here: one year, observed throughout
+forecast_end = "2023-12-01"
 
 # Full-resolution grid (432 x 432, 25 km), from scripts/build_data.py
 cell_area_km2 = 625.0
@@ -17,8 +17,8 @@ lookback_trend_years = 10
 # Figure 8: map dates and probe cells (x, y on the 432 x 432 grid; the paper's
 # probes on its subsampled 216 x 216 grid, times 2)
 map_dates = ["2023-03-01", "2023-06-01", "2023-09-01"]
-# Time span of the probe time series (as in the original Figure 8: 2023)
-probe_time_span = ["2023-01-01", "2023-12-31"]
+# Time span of the probe time series: 2023, up to the end of the forecast
+probe_time_span = ["2023-01-01", "2023-12-01"]
 
 [probes]
 "A, Weddell Sea" = [280, 124]

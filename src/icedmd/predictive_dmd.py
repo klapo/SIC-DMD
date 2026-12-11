@@ -13,7 +13,8 @@ mean of each cell over the fit window, and add that mean back to the forecast.
 - `bopdmd_settings`: BOPDMD keyword arguments from a config
 - `make_model`: an unfitted BOPDMD model from a config, zero-mean if configured
 - `clip_forecast`: the real part of a fitted model's forecast, clipped
-- `forecast_ensemble`: mean, spread and member SIA of a bagged model's ensemble
+- `fit_ensemble`: bagged members, each a separate fit
+- `forecast_ensemble`: mean, spread and member SIA of the bagged members' forecast
 """
 
 import tomllib
@@ -23,6 +24,7 @@ import numpy as np
 from pydmd import BOPDMD
 from pydmd.preprocessing import zero_mean_preprocessing
 from pydmd.preprocessing.pre_post_processing import PrePostProcessingDMD
+from pydmd.utils import compute_svd
 
 from icedmd import utils
 
@@ -110,7 +112,7 @@ def make_model(config):
 def clip_forecast(model, forecast_times, imag_rtol=1e-6):
     """The real part of the forecast of a fitted model, clipped to [0, 1].
 
-    Without bagging only; for a bagged model use `forecast_ensemble`. Warns if the
+    Without bagging only; see `fit_ensemble` for bagging. Warns if the
     forecast is not real: its largest imaginary part is more than `imag_rtol` times
     its largest real part (e.g. eigenvalues fitted without `conjugate_pairs`). The
     imaginary part is dropped either way. For a zero-mean model (`make_model`), the
@@ -140,56 +142,80 @@ def clip_forecast(model, forecast_times, imag_rtol=1e-6):
     return utils.clip_concentration(forecast)
 
 
-def forecast_ensemble(model, forecast_times, seed, cell_area_km2):
-    """Ensemble forecast of a bagged model, one member at a time.
+def fit_ensemble(config, fit_data, fit_times):
+    """Manual bagging: every member is its own BOPDMD fit to a random subset.
 
-    Members are drawn as in PyDMD's `BOPDMD.forecast`: eigenvalues and amplitudes
-    from normal distributions around the fitted values, with the standard deviations
-    over the bagged trials, and the fitted (average) modes. Unlike PyDMD, members are
-    computed one at a time, so the ensemble never sits in memory (100 members at full
-    resolution would need ~40 GB), and each member is clipped to [0, 1].
-    The most critical difference is that uncertainty is calculated for the real and
-    imaginary parts of the eigenvalues separately instead of pooled into the real part.
+    Member n is fit with `num_trials=1` and the seed `seed + n` to a random fraction
+    `trial_size` of the snapshots, and keeps its own eigenvalues, modes and amplitudes.
+    The eigenvalues of each member are sorted by their imaginary part, so a column of
+    `eigs` is the same term in every member, and the spread of its real part (growth or
+    decay) and of its imaginary part (period) can be evaluated separately.
 
-    :param model: Fitted BOPDMD model with bagging (num_trials > 0).
+    PyDMD's own bagging (`num_trials` > 1) is not used because it pools the spread of
+    the real and imaginary parts into one standard deviation, which its forecast then
+    adds to the real part only, i.e. as spurious growth or decay.
+
+    :param config: Model config, from `read_config`, with an integer svd_rank,
+        use_proj = true and num_trials > 0 (the number of members).
+    :param fit_data: Data to fit, (n_space, n_fit).
+    :param fit_times: Times of the fit snapshots (days), (n_fit,).
+    :return: (eigs, modes, amplitudes) of the members: (n_members, rank),
+        (n_members, n_space, rank) and (n_members, rank).
+    """
+    if config["bagging"]["num_trials"] == 0:
+        raise ValueError("fit_ensemble() is for configs with bagging")
+    if config.get("preprocessing", {}).get("zero_mean", False):
+        raise ValueError("fit_ensemble() does not support zero-mean models")
+    settings = bopdmd_settings(config)
+    n_members, rank = settings.pop("num_trials"), settings["svd_rank"]
+    base_seed = settings.pop("seed")
+
+    # Project onto the leading spatial modes once, instead of in every member's fit (as
+    # use_proj does); the fits are the same, but do not repeat the SVD of the full data
+    basis = compute_svd(fit_data, rank)[0]
+    projected_data = basis.T @ fit_data
+
+    eigs = np.zeros((n_members, rank), dtype=complex)
+    modes = np.zeros((n_members, fit_data.shape[0], rank), dtype=complex)
+    amplitudes = np.zeros((n_members, rank), dtype=complex)
+    for n_member in range(n_members):
+        model = BOPDMD(num_trials=1, seed=base_seed + n_member, **settings)
+        model.fit(projected_data, fit_times)
+        order = np.argsort(model.eigs.imag)
+        eigs[n_member] = model.eigs[order]
+        modes[n_member] = basis @ model.modes[:, order]
+        amplitudes[n_member] = model.amplitudes[order]
+    return eigs, modes, amplitudes
+
+
+def forecast_ensemble(eigs, modes, amplitudes, forecast_times, cell_area_km2):
+    """Ensemble forecast of the bagged members, one member at a time.
+
+    Each member is forecast with its own eigenvalues, modes and amplitudes and clipped
+    to [0, 1] before averaging. Members are computed one at a time, so their
+    forecasts are never all in memory.
+
+    :param eigs: Eigenvalues of the members, (n_members, rank), from `fit_ensemble`.
+    :param modes: Modes of the members, (n_members, n_space, rank).
+    :param amplitudes: Amplitudes of the members, (n_members, rank).
     :param forecast_times: Forecast times on the clock of the fit times (days).
-    :param seed: Seed of the random draws.
     :param cell_area_km2: Area of one cell in km^2, for the member SIA.
     :return: (mean, std, member_sia): mean and standard deviation over the clipped
         members, (n_space, n_forecast), and the SIA (10^6 km^2) of every member,
         (n_members, n_forecast).
     """
-    if model.num_trials == 0:
-        raise ValueError("forecast_ensemble() is for bagged models")
-    if isinstance(model, PrePostProcessingDMD):
-        raise ValueError("forecast_ensemble() does not support zero-mean models")
-    rng = np.random.default_rng(seed)
-    n_space, n_time = model.modes.shape[0], len(forecast_times)
-    total = np.zeros((n_space, n_time))
-    total_squares = np.zeros((n_space, n_time))
-    member_sia = np.zeros((model.num_trials, n_time))
-    for n_member in range(model.num_trials):
-        # @Claude, this version adds uncertainty exclusively to the real eigenvalue.
-        # We need to track the imaginary standard deviation separately from the real
-        # standard deviation. Please raise a note on how we implemented this in the
-        # analysis notebooks.
-        eigs = model.eigs + rng.standard_normal(model.eigs.shape) * (
-            model.operator.eigenvalues_std
+    n_members, n_space = modes.shape[:2]
+    total = np.zeros((n_space, len(forecast_times)))
+    total_squares = np.zeros((n_space, len(forecast_times)))
+    member_sia = np.zeros((n_members, len(forecast_times)))
+    for n_member in range(n_members):
+        time_dynamics = amplitudes[n_member, :, None] * np.exp(
+            np.outer(eigs[n_member], forecast_times)
         )
-        amplitudes = model.amplitudes + rng.standard_normal(model.amplitudes.shape) * (
-            model.operator.amplitudes_std
-        )
-        member = np.linalg.multi_dot(
-            [
-                model.modes,
-                np.diag(amplitudes),
-                np.exp(np.outer(eigs, forecast_times)),
-            ]
-        ).real
-        member = np.clip(member, 0.0, 1.0)
+        member = utils.clip_concentration((modes[n_member] @ time_dynamics).real)
         total += member
         total_squares += member**2
         member_sia[n_member] = member.sum(axis=0) * cell_area_km2 / 1e6
-    mean = total / model.num_trials
-    std = np.sqrt(np.maximum(total_squares / model.num_trials - mean**2, 0.0))
+    mean = total / n_members
+    std = np.sqrt(np.maximum(total_squares / n_members - mean**2, 0.0))
     return mean, std, member_sia

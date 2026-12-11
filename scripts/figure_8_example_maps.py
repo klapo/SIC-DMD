@@ -7,7 +7,7 @@ the observations, IceDMD, DAP and both backward-looking climatologies (the bagge
 IceDMD mean is within 0.012 of IceDMD in every cell, so it gets no row).
 
 Part 2: daily concentration at the probe cells of configs/example.toml, over the
-probe time span (2023, as in the original Figure 8): observations,
+probe time span (2023, up to the end of the forecast): observations,
 IceDMD with the bagging band (ensemble mean +/- 2 std, clipped to [0, 1]), DAP and
 both climatologies, with an inset map of each probe.
 
